@@ -119,7 +119,7 @@ def main() -> None:
 
         print("  ERROR: crazy gate should be locked but imported successfully")
     except ImportError as e:
-        print(f"  gate locked as expected:")
+        print("  gate locked as expected:")
         print(f"    {str(e)[:120]}...")
         print("  -> gate OK")
 

@@ -99,8 +99,9 @@ def test_extract_pairs_raises_on_empty():
 
 
 def test_ece_evaluator_returns_scalar():
-    from pydantic_cal.evaluators import ECE
     from pydantic_evals.reporting.analyses import ScalarResult
+
+    from pydantic_cal.evaluators import ECE
 
     rng = np.random.default_rng(0)
     pairs = [
@@ -114,8 +115,9 @@ def test_ece_evaluator_returns_scalar():
 
 
 def test_brier_evaluator():
-    from pydantic_cal.evaluators import Brier
     from pydantic_evals.reporting.analyses import ScalarResult
+
+    from pydantic_cal.evaluators import Brier
 
     perfect = [(1.0, True)] * 50 + [(0.0, False)] * 50
     result = Brier().evaluate(_make_ctx(_fake_report(perfect)))
@@ -134,8 +136,9 @@ def test_mce_and_ace_run():
 
 
 def test_reliability_diagram_returns_lineplot():
-    from pydantic_cal.evaluators import ReliabilityDiagram
     from pydantic_evals.reporting.analyses import LinePlot
+
+    from pydantic_cal.evaluators import ReliabilityDiagram
 
     pairs = [(c / 10, c % 2 == 0) for c in range(1, 10)]
     result = ReliabilityDiagram(n_bins=5).evaluate(_make_ctx(_fake_report(pairs)))

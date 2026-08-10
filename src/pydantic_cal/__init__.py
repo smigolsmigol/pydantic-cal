@@ -35,27 +35,23 @@ from pydantic_cal.metrics import (
 )
 from pydantic_cal.scalers import IsotonicScaler, PlattScaler, TemperatureScaler
 
-__version__ = "0.0.3"
+__version__ = "0.0.4"
 
 __all__ = [
-    # metrics
     "BinResult",
-    "ReliabilityCurve",
-    "ace",
-    "brier",
-    "ece",
-    "mce",
-    "reliability_curve",
-    "smece",
-    # decomposition
+    "BootstrapCI",
     "BrierDecomposition",
-    "brier_decomposition",
-    # scalers
     "IsotonicScaler",
     "PlattScaler",
+    "ReliabilityCurve",
     "TemperatureScaler",
-    # bootstrap
-    "BootstrapCI",
+    "ace",
     "bootstrap_ci",
+    "brier",
+    "brier_decomposition",
+    "ece",
+    "mce",
     "paired_bootstrap_diff",
+    "reliability_curve",
+    "smece",
 ]
