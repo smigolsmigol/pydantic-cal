@@ -14,6 +14,7 @@ Platt 100-1000, isotonic > 1000.
 from __future__ import annotations
 
 import numpy as np
+from numpy.typing import NDArray
 
 
 class TemperatureScaler:
@@ -152,7 +153,7 @@ class IsotonicScaler:
         y_sorted = y[order]
         # Pool-adjacent-violators
         n = len(x_sorted)
-        weights = np.ones(n)
+        weights: NDArray[np.float64] = np.ones(n, dtype=np.float64)
         means = y_sorted.copy()
         i = 0
         while i < n - 1:
