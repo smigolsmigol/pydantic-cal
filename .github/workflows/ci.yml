@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e .[dev]
-      - run: ruff check src tests
+      - run: python -m pytest -q
+      - run: ruff check src tests examples
       - run: mypy src
-        continue-on-error: true
       - run: python examples/smoke.py

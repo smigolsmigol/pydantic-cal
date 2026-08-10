@@ -30,7 +30,7 @@ class TemperatureScaler:
     def __init__(self) -> None:
         self.temperature: float | None = None
 
-    def fit(self, confidences: np.ndarray, correct: np.ndarray) -> "TemperatureScaler":
+    def fit(self, confidences: np.ndarray, correct: np.ndarray) -> TemperatureScaler:
         c = np.clip(np.asarray(confidences, dtype=np.float64), 1e-6, 1 - 1e-6)
         y = np.asarray(correct, dtype=np.float64)
         logits = np.log(c / (1 - c))
@@ -77,7 +77,7 @@ class PlattScaler:
         self.a: float | None = None
         self.b: float | None = None
 
-    def fit(self, confidences: np.ndarray, correct: np.ndarray) -> "PlattScaler":
+    def fit(self, confidences: np.ndarray, correct: np.ndarray) -> PlattScaler:
         c = np.clip(np.asarray(confidences, dtype=np.float64), 1e-6, 1 - 1e-6)
         y = np.asarray(correct, dtype=np.float64)
         logits = np.log(c / (1 - c))
@@ -144,7 +144,7 @@ class IsotonicScaler:
         self._x: np.ndarray | None = None
         self._y: np.ndarray | None = None
 
-    def fit(self, confidences: np.ndarray, correct: np.ndarray) -> "IsotonicScaler":
+    def fit(self, confidences: np.ndarray, correct: np.ndarray) -> IsotonicScaler:
         c = np.asarray(confidences, dtype=np.float64)
         y = np.asarray(correct, dtype=np.float64)
         order = np.argsort(c)

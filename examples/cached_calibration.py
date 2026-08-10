@@ -82,14 +82,14 @@ def _parse_prediction(content: str) -> tuple[str, float]:
     try:
         obj = json.loads(content)
         return str(obj.get("answer", "")).strip(), float(obj.get("confidence", 0.5))
-    except Exception:
+    except (json.JSONDecodeError, TypeError, ValueError):
         m = re.search(r"\{[^{}]*\}", content)
         if m:
             try:
                 obj = json.loads(m.group(0))
                 return str(obj.get("answer", "")).strip(), float(obj.get("confidence", 0.5))
-            except Exception:
-                pass
+            except (json.JSONDecodeError, TypeError, ValueError):
+                return content.strip(), 0.5
     return content.strip(), 0.5
 
 
@@ -151,10 +151,10 @@ def main() -> int:
     print(f"  smECE (Blasiok):   {smece_val:.4f}")
     print(f"  accuracy:          {sum(correct) / len(correct):.2%}")
     print(f"  mean confidence:   {sum(confidences) / len(confidences):.2%}")
-    print(f"\n  6-case demo so the absolute numbers are noisy. Real calibration")
-    print(f"  needs 100-1000+ cases for ECE to converge. The point here is the")
-    print(f"  pattern: cached_call wraps every LLM hit so the dataset becomes a")
-    print(f"  one-time spend + deterministic replay forever.")
+    print("\n  6-case demo so the absolute numbers are noisy. Real calibration")
+    print("  needs 100-1000+ cases for ECE to converge. The point here is the")
+    print("  pattern: cached_call wraps every LLM hit so the dataset becomes a")
+    print("  one-time spend + deterministic replay forever.")
     return 0
 
 

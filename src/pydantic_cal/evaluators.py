@@ -43,8 +43,14 @@ try:
     from pydantic_evals.evaluators.report_evaluator import ReportEvaluator as _ReportEvaluator
     from pydantic_evals.reporting.analyses import (
         LinePlot as _LinePlot,
+    )
+    from pydantic_evals.reporting.analyses import (
         LinePlotCurve as _LinePlotCurve,
+    )
+    from pydantic_evals.reporting.analyses import (
         LinePlotPoint as _LinePlotPoint,
+    )
+    from pydantic_evals.reporting.analyses import (
         ScalarResult as _ScalarResult,
     )
 
@@ -66,11 +72,11 @@ def _check_dep() -> None:
 
 
 def extract_pairs(
-    report: "EvaluationReport",
+    report: EvaluationReport,
     *,
     confidence_field: str = "confidence",
     correct_field: str | None = "correct",
-    correct_fn: Callable[["ReportCase"], bool] | None = None,
+    correct_fn: Callable[[ReportCase], bool] | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Pull (confidence, correct) arrays out of a pydantic-evals report.
 
@@ -132,7 +138,7 @@ def _read_correct(
 
 
 def _pairs_from_ctx(
-    ctx: "ReportEvaluatorContext",
+    ctx: ReportEvaluatorContext,
     confidence_field: str,
     correct_field: str | None,
     correct_fn: Callable[[Any], bool] | None,
@@ -160,7 +166,7 @@ class ECE(_ReportEvaluator):  # type: ignore[misc,valid-type]
     correct_fn: Callable[[Any], bool] | None = None
     evaluation_name = "ECE"
 
-    def evaluate(self, ctx: "ReportEvaluatorContext"):
+    def evaluate(self, ctx: ReportEvaluatorContext):
         confs, corrects = _pairs_from_ctx(
             ctx, self.confidence_field, self.correct_field, self.correct_fn
         )
@@ -181,7 +187,7 @@ class MCE(_ReportEvaluator):  # type: ignore[misc,valid-type]
     correct_fn: Callable[[Any], bool] | None = None
     evaluation_name = "MCE"
 
-    def evaluate(self, ctx: "ReportEvaluatorContext"):
+    def evaluate(self, ctx: ReportEvaluatorContext):
         confs, corrects = _pairs_from_ctx(
             ctx, self.confidence_field, self.correct_field, self.correct_fn
         )
@@ -207,7 +213,7 @@ class ACE(_ReportEvaluator):  # type: ignore[misc,valid-type]
     correct_fn: Callable[[Any], bool] | None = None
     evaluation_name = "ACE"
 
-    def evaluate(self, ctx: "ReportEvaluatorContext"):
+    def evaluate(self, ctx: ReportEvaluatorContext):
         confs, corrects = _pairs_from_ctx(
             ctx, self.confidence_field, self.correct_field, self.correct_fn
         )
@@ -232,7 +238,7 @@ class Brier(_ReportEvaluator):  # type: ignore[misc,valid-type]
     correct_fn: Callable[[Any], bool] | None = None
     evaluation_name = "Brier"
 
-    def evaluate(self, ctx: "ReportEvaluatorContext"):
+    def evaluate(self, ctx: ReportEvaluatorContext):
         confs, corrects = _pairs_from_ctx(
             ctx, self.confidence_field, self.correct_field, self.correct_fn
         )
@@ -258,7 +264,7 @@ class ReliabilityDiagram(_ReportEvaluator):  # type: ignore[misc,valid-type]
     correct_fn: Callable[[Any], bool] | None = None
     evaluation_name = "ReliabilityDiagram"
 
-    def evaluate(self, ctx: "ReportEvaluatorContext"):
+    def evaluate(self, ctx: ReportEvaluatorContext):
         confs, corrects = _pairs_from_ctx(
             ctx, self.confidence_field, self.correct_field, self.correct_fn
         )
@@ -294,4 +300,4 @@ class ReliabilityDiagram(_ReportEvaluator):  # type: ignore[misc,valid-type]
         )
 
 
-__all__ = ["ECE", "MCE", "ACE", "Brier", "ReliabilityDiagram", "extract_pairs"]
+__all__ = ["ACE", "ECE", "MCE", "Brier", "ReliabilityDiagram", "extract_pairs"]

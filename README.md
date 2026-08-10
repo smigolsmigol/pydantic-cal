@@ -1,8 +1,15 @@
 # pydantic-cal
 
+[![PyPI](https://img.shields.io/pypi/v/pydantic-cal)](https://pypi.org/project/pydantic-cal/)
+[![CI](https://github.com/smigolsmigol/pydantic-cal/actions/workflows/ci.yml/badge.svg)](https://github.com/smigolsmigol/pydantic-cal/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/smigolsmigol/pydantic-cal/badge)](https://scorecard.dev/viewer/?uri=github.com/smigolsmigol/pydantic-cal)
 
-Accuracy answers *"is the model right?"*. Calibration answers *"when the model says it's 90% confident, is it right 90% of the time?"*. An LLM can be 91% accurate and 72% miscalibrated at the same time. Every eval library on PyPI today reports the first number; none report the second. `pydantic-cal` is the calibration layer for [pydantic-evals](https://ai.pydantic.dev/evals/).
+Calibration tools for confidence-aware Python evaluation.
+
+`pydantic-cal` measures whether predicted confidence agrees with observed outcomes. It provides
+calibration errors, Brier analysis, reliability curves, post-hoc scalers, bootstrap comparisons,
+and optional report evaluators for
+[`pydantic-evals`](https://ai.pydantic.dev/evals/).
 
 ```bash
 pip install pydantic-cal
@@ -10,119 +17,119 @@ pip install pydantic-cal
 
 ```python
 import numpy as np
-from pydantic_cal import ece, mce, ace, brier, brier_decomposition, TemperatureScaler
 
-# Pull (confidence, correct) pairs from any eval run
-confidences = np.array([0.95, 0.80, 0.70, 0.60, 0.45, 0.30])
-correct     = np.array([1, 1, 0, 1, 0, 0])
+from pydantic_cal import ace, brier, ece, mce
 
-print(f"ECE  = {ece(confidences, correct):.4f}")     # Expected calibration error
-print(f"ACE  = {ace(confidences, correct):.4f}")     # Adaptive (equal-mass bins)
-print(f"MCE  = {mce(confidences, correct):.4f}")     # Worst-case bin gap
-print(f"Brier= {brier(confidences, correct):.4f}")   # MSE confidence vs outcome
+confidence = np.array([0.95, 0.80, 0.70, 0.60, 0.45, 0.30])
+correct = np.array([1, 1, 0, 1, 0, 0])
 
-decomp = brier_decomposition(confidences, correct, n_bins=10)
-print(f"Reliability  {decomp.reliability:.4f}  (the calibration component)")
-print(f"Resolution   {decomp.resolution:.4f}   (the discrimination component)")
-print(f"Uncertainty  {decomp.uncertainty:.4f}  (intrinsic, can't be reduced)")
-```
-
-Fit a temperature scaler on a calibration split and recheck:
-
-```python
-scaler = TemperatureScaler().fit(cal_confidences, cal_labels)
-ece_after = ece(scaler.transform(test_confidences), test_labels)
+print(f"ECE:   {ece(confidence, correct):.4f}")
+print(f"MCE:   {mce(confidence, correct):.4f}")
+print(f"ACE:   {ace(confidence, correct):.4f}")
+print(f"Brier: {brier(confidence, correct):.4f}")
 ```
 
 ## Why this exists
 
-Every other eval framework reports accuracy + LLM-judge variants. Surveyed nine of them - pydantic-evals, openai-evals, lm-eval-harness, deepeval, promptfoo, ragas, langfuse, langchain.evaluation, helicone - and not one ships ECE, Brier, or a reliability diagram. The gap is not subtle.
+Accuracy and confidence answer different questions. A system can predict the correct label often
+while assigning confidence values that do not match its observed success rate. That difference
+matters when confidence controls review, fallback, routing, or user-facing uncertainty.
 
-Calibration matters most when downstream code routes on confidence: human-in-the-loop fallback, conformal prediction, eval-test-suite pruning, RAG re-ranking, gating UX disclaimers. A miscalibrated 0.85 confidence routes the same as a calibrated 0.85 confidence and the system breaks silently.
+This package measures calibration. It does not claim that calibration alone improves task accuracy,
+that a fitted scaler transfers across distributions, or that one summary statistic is sufficient
+for a deployment decision.
 
 ## Modules
 
-| Module | What it does |
+| Module | Public surface |
 |---|---|
-| `pydantic_cal.metrics` | ECE / MCE / ACE / Brier / reliability curves |
-| `pydantic_cal.decomposition` | Murphy 1973 partition: reliability + resolution + uncertainty |
-| `pydantic_cal.scalers` | Post-hoc calibration: TemperatureScaler / PlattScaler / IsotonicScaler |
-| `pydantic_cal.bootstrap` | Bootstrap CIs + paired before/after tests |
-| `pydantic_cal._geometry` | Internal: Fisher-Rao distance, Jensen-Shannon, Bhattacharyya, Hellinger, KL, Bregman, alpha-divergence |
+| `pydantic_cal.metrics` | ECE, MCE, ACE, smECE, Brier score, and reliability curves |
+| `pydantic_cal.decomposition` | Brier reliability, resolution, and uncertainty terms |
+| `pydantic_cal.scalers` | Temperature, Platt, and isotonic scalers |
+| `pydantic_cal.bootstrap` | Bootstrap intervals and paired before/after comparisons |
+| `pydantic_cal.evaluators` | Optional `pydantic-evals` report evaluators |
 
-The `_geometry` module ships textbook information-geometry primitives (Amari 1985, Chentsov 1972, Nielsen 2018, Lin 1991) on the probability simplex. It is internal because no second consumer needs it yet; it will lift to a standalone `f3d1-information-geometry` package on PyPI once that changes.
+The internal `pydantic_cal._geometry` module contains conventional probability-simplex utilities.
+It is not part of the stable public API.
 
-## Pydantic-evals integration
+## Pydantic Evals integration
 
-Drops directly into `dataset.evaluate(report_evaluators=[...])`. Each evaluator pulls (confidence, correct) pairs out of the report via the case metrics + assertions and emits a pydantic-evals `ScalarResult` (ECE / MCE / ACE / Brier) or `LinePlot` (ReliabilityDiagram).
+Install the optional adapter:
 
 ```bash
-pip install pydantic-cal[pydantic-evals]
+pip install "pydantic-cal[pydantic-evals]"
 ```
 
 ```python
+from pydantic_cal.evaluators import Brier, ECE, ReliabilityDiagram
 from pydantic_evals import Case, Dataset
-from pydantic_cal.evaluators import ECE, Brier, ReliabilityDiagram
 
-dataset = Dataset(cases=[
-    Case(name="q1", inputs={"prompt": "..."}, expected_output="yes",
-         metadata={"confidence": 0.92}),
-    Case(name="q2", inputs={"prompt": "..."}, expected_output="no",
-         metadata={"confidence": 0.51}),
-    # ...
-])
+dataset = Dataset(
+    cases=[
+        Case(
+            name="example",
+            inputs={"prompt": "..."},
+            expected_output="yes",
+            metadata={"confidence": 0.82},
+        )
+    ]
+)
 
 report = await dataset.evaluate(
     task_fn,
-    report_evaluators=[ECE(n_bins=10), Brier(), ReliabilityDiagram()],
+    report_evaluators=[ECE(), Brier(), ReliabilityDiagram()],
 )
 ```
 
-By convention each evaluator reads `case.metrics["confidence"]` (falling back to `case.metadata["confidence"]`) and `case.assertions["correct"]` (falling back to `case.expected_output == case.output`). All three knobs are constructor-overridable: `confidence_field=`, `correct_field=`, `correct_fn=`.
+By default, the adapter reads confidence from `case.metrics["confidence"]`, then from
+`case.metadata["confidence"]`. It reads correctness from the `correct` assertion when present,
+then falls back to strict equality between expected and observed output. These fields and the
+correctness function are configurable.
 
-## What's behind `pydantic_cal.crazy`
+## Fitting and comparison
 
-A paper-locked novel ensemble-structure scaler. Imports raise `ImportError` until f3d1 paper 1 publishes. The public stack above is unconditionally available and does not depend on the gated method. See `src/pydantic_cal/crazy/__init__.py` for the unlock conditions.
+Fit scalers on a calibration split and evaluate them on held-out observations:
 
-## Layout
+```python
+from pydantic_cal import TemperatureScaler, ece
 
-```
-pydantic-cal/
-  src/pydantic_cal/
-    __init__.py        public API
-    metrics.py         ECE / MCE / ACE / Brier / reliability curves
-    decomposition.py   Murphy 1973 partition
-    scalers.py         temperature / Platt / isotonic
-    bootstrap.py       CI machinery
-    _geometry.py       internal info-geometry kernel
-    crazy/             paper-locked gate
-  examples/smoke.py    end-to-end sanity check
-  tests/               pytest suite
+scaler = TemperatureScaler().fit(calibration_confidence, calibration_labels)
+held_out_scaled = scaler.transform(held_out_confidence)
+held_out_ece = ece(held_out_scaled, held_out_labels)
 ```
 
-## Sibling projects
+Do not fit and report on the same observations. Calibration estimates can be unstable on small
+samples, and adaptive bins or optimizer behavior still require project-specific checks.
 
-The f3d1 ecosystem:
+## Research gate
 
-- [`f3dx`](https://github.com/smigolsmigol/f3dx) - Rust runtime your Python imports. Drop-in for openai + anthropic SDKs with native SSE streaming, agent loop with concurrent tool dispatch, OTel emission. `pip install f3dx`.
-- [`tracewright`](https://github.com/smigolsmigol/tracewright) - Trace-replay adapter for `pydantic-evals`. Read an f3dx or pydantic-ai logfire JSONL trace, get a `pydantic_evals.Dataset`. `pip install tracewright`.
-- `f3dx.cache` (bundled in `f3dx` since 2026-04-30) - Content-addressable LLM response cache + replay. redb + RFC 8785 JCS + BLAKE3. `pip install f3dx[cache]`. `pip install pydantic-cal[cache]` pulls this in for fixture-backed calibration dataset builds; see `examples/cached_calibration.py`.
-- [`f3dx-router`](https://github.com/smigolsmigol/f3dx-router) - In-process Rust router for LLM providers. Hedged-parallel + 429/5xx hot-swap. `pip install f3dx-router`.
-- [`f3dx-bench`](https://github.com/smigolsmigol/f3dx-bench) - Public real-prod-traffic LLM benchmark dashboard. CF Worker + R2 + duckdb-wasm. [Live](https://f3dx-bench.pages.dev).
-- [`llmkit`](https://github.com/smigolsmigol/llmkit) - Hosted API gateway with budget enforcement, session tracking, cost dashboards, MCP server. [llmkit.sh](https://llmkit.sh).
-- [`keyguard`](https://github.com/smigolsmigol/keyguard) - Security linter for open source projects. Finds and fixes what others only report.
+`pydantic_cal.crazy` is a locked placeholder for an unvalidated research method. Importing it raises
+`ImportError` unless its explicit development override is set. It is not part of the published,
+supported calibration surface and no performance claim from that lane applies to this package.
 
-## License
+## Development
 
-MIT.
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -q
+python -m ruff check src tests examples
+python -m mypy src
+```
+
+The repository currently supports Python 3.10 and newer. The package is MIT licensed.
+
+## Related work
+
+- [`tracewright`](https://github.com/smigolsmigol/tracewright) converts supported trace exports into
+  replayable `pydantic-evals` datasets.
+- [`f3dx`](https://github.com/smigolsmigol/f3dx) provides optional Rust-backed execution primitives
+  beneath existing Python AI SDKs.
 
 ## References
 
-- Amari, S. (1985). *Differential-Geometrical Methods in Statistics*. Springer.
-- Chentsov, N. N. (1972). *Statistical Decision Rules and Optimal Inference*.
 - Murphy, A. H. (1973). *A New Vector Partition of the Probability Score*.
-- Lin, J. (1991). *Divergence Measures Based on the Shannon Entropy*. IEEE TIT.
-- Naeini, M. P., Cooper, G. F., & Hauskrecht, M. (2015). *Obtaining Well Calibrated Probabilities Using Bayesian Binning*. AAAI.
-- Nixon, J., et al. (2019). *Measuring Calibration in Deep Learning*. CVPR Workshops.
-- Nielsen, F. (2018). *On Information Projections, Bregman Divergences and the Centroids of Continuous Probability Distributions*. ICASSP.
-- Guo, C., Pleiss, G., Sun, Y., & Weinberger, K. Q. (2017). *On Calibration of Modern Neural Networks*. ICML.
+- Naeini, M. P., Cooper, G. F., and Hauskrecht, M. (2015). *Obtaining Well Calibrated Probabilities
+  Using Bayesian Binning*.
+- Guo, C., Pleiss, G., Sun, Y., and Weinberger, K. Q. (2017). *On Calibration of Modern Neural
+  Networks*.
+- Nixon, J., et al. (2019). *Measuring Calibration in Deep Learning*.
